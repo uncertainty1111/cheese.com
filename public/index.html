@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#262421" />
+  <title>cheese.com — 108종 확장 변형 체스</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body class="theme-green">
+  <div id="app" class="app-shell">
+    <!-- Left Chess.com-style Sidebar -->
+    <aside class="sidebar">
+      <div class="brand" id="brand-logo" title="cheese.com">
+        <div class="brand-icon">♞</div>
+        <div class="brand-text">
+          <span class="brand-main">cheese</span><span class="brand-dot">.com</span>
+        </div>
+      </div>
+
+      <nav class="nav-menu" aria-label="주 메뉴">
+        <button class="nav-item active" data-view="home">
+          <span class="nav-ico">🏠</span><span class="nav-lbl">홈</span>
+        </button>
+        <button class="nav-item" data-view="play">
+          <span class="nav-ico">⚔️</span><span class="nav-lbl">대국하기</span>
+        </button>
+        <button class="nav-item" data-view="deck">
+          <span class="nav-ico">🧩</span><span class="nav-lbl">덱 편성 (39점)</span>
+        </button>
+        <button class="nav-item" data-view="gacha">
+          <span class="nav-ico">✨</span><span class="nav-lbl">기물 뽑기</span>
+          <span class="nav-pill" id="nav-ticket-badge" style="display:none;">0</span>
+        </button>
+        <button class="nav-item" data-view="market">
+          <span class="nav-ico">🏪</span><span class="nav-lbl">상점 / 거래소</span>
+        </button>
+        <button class="nav-item" data-view="encyclopedia">
+          <span class="nav-ico">📖</span><span class="nav-lbl">108종 도감</span>
+        </button>
+        <button class="nav-item" data-view="leaderboard">
+          <span class="nav-ico">🏆</span><span class="nav-lbl">랭킹 / 전적</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-account-card" id="sidebar-account-card">
+        <div class="acc-name-wrap">
+          <span class="acc-name" id="sb-account-name">user00000000</span>
+          <span class="acc-badge guest-pill" id="sb-account-badge">게스트</span>
+        </div>
+        <button class="btn-auth-open" id="btn-open-auth">🧀 치즈닷컴 로그인</button>
+      </div>
+
+      <div class="sidebar-wallet">
+        <div class="wallet-row">
+          <span class="wallet-label">보유 코인</span>
+          <span class="wallet-val gold" id="sb-coins">1,500 G</span>
+        </div>
+        <div class="wallet-row">
+          <span class="wallet-label">소환 티켓</span>
+          <span class="wallet-val ticket" id="sb-tickets">3장</span>
+        </div>
+        <div class="wallet-row">
+          <span class="wallet-label">레이팅</span>
+          <span class="wallet-val rating" id="sb-rating">1200</span>
+        </div>
+        <div class="wallet-row">
+          <span class="wallet-label">티어</span>
+          <span class="wallet-val" id="sb-tier">🥇 골드</span>
+        </div>
+        <button class="btn-daily" id="btn-claim-daily">🎁 일일 출석 (+300G)</button>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="conn-indicator" id="ws-status-pill">
+          <span class="dot offline"></span>
+          <span class="conn-text">오프라인</span>
+        </div>
+        <button class="btn-settings-open" id="btn-open-settings" title="게임 설정">⚙️ 설정</button>
+      </div>
+    </aside>
+
+    <!-- Main Content Workspace -->
+    <main class="main-stage">
+      <!-- Mobile-only compact top bar -->
+      <header class="mobile-topbar">
+        <div class="mtb-brand"><span class="brand-icon mtb-icon">♞</span><strong>cheese<span class="brand-dot">.com</span></strong></div>
+        <div class="mtb-right">
+          <button class="mtb-auth-btn" id="btn-open-auth-m">로그인</button>
+          <span class="mtb-chip" id="mb-tier">🥇 1200</span>
+          <span class="mtb-chip gold" id="mb-coins">1,500 G</span>
+          <button class="icon-btn" id="btn-open-settings-m" title="설정">⚙️</button>
+        </div>
+      </header>
+
+      <!-- VIEW 0: OFFICIAL HOMEPAGE PORTAL -->
+      <section id="view-home" class="view-section active">
+        <div id="home-root" class="full-view-container"></div>
+      </section>
+
+      <!-- VIEW 1: PLAY (Chess.com 2-Column Board + Right Panel) -->
+      <section id="view-play" class="view-section">
+        <div class="play-layout">
+          <!-- Eval Bar -->
+          <div class="eval-bar-wrap" title="실시간 형세 평가 바">
+            <div class="eval-bar-fill" id="eval-bar-fill" style="height: 50%;"></div>
+            <span class="eval-bar-label" id="eval-bar-label">0.0</span>
+          </div>
+
+          <!-- Board Column -->
+          <div class="board-column">
+            <!-- Top Player Bar (Opponent) -->
+            <div class="player-bar" id="top-player-bar">
+              <div class="player-info">
+                <div class="player-avatar ai-avatar" id="top-avatar"><span class="ai-avatar-text">AI</span></div>
+                <div class="player-meta">
+                  <div class="player-name-row">
+                    <span class="player-name" id="top-name">상대 대기 중</span>
+                    <span class="player-rating" id="top-rating">(1200)</span>
+                    <span class="turn-dot" id="top-turn-dot"></span>
+                  </div>
+                  <div class="captured-strip" id="top-captured"></div>
+                </div>
+              </div>
+              <div class="emote-bubble" id="top-emote-bubble"></div>
+              <div class="chess-clock" id="top-clock">05:00</div>
+            </div>
+
+            <!-- Chessboard Stage -->
+            <div class="board-wrapper" id="board-wrapper">
+              <div class="chess-board" id="chess-board"></div>
+              <svg class="arrow-overlay" id="arrow-overlay" viewBox="0 0 800 800"></svg>
+              <!-- Match Status Floating Banner -->
+              <div class="board-status-toast" id="board-status-toast"></div>
+            </div>
+
+            <!-- Bottom Player Bar (You) -->
+            <div class="player-bar" id="bottom-player-bar">
+              <div class="player-info">
+                <div class="player-avatar self" id="bottom-avatar">♞</div>
+                <div class="player-meta">
+                  <div class="player-name-row">
+                    <span class="player-name" id="bottom-name">체스 기사</span>
+                    <span class="player-rating" id="bottom-rating">(1200)</span>
+                    <span class="turn-dot" id="bottom-turn-dot"></span>
+                  </div>
+                  <div class="captured-strip" id="bottom-captured"></div>
+                </div>
+              </div>
+              <div class="emote-bubble" id="bottom-emote-bubble"></div>
+              <div class="chess-clock" id="bottom-clock">05:00</div>
+            </div>
+          </div>
+
+          <!-- Right Chess.com Panel -->
+          <aside class="right-panel">
+            <div class="panel-tabs">
+              <button class="ptab active" data-ptab="setup">새 대국</button>
+              <button class="ptab" data-ptab="moves">대국 정보</button>
+            </div>
+
+            <!-- Right Tab 1: New Game / AI / Online Setup -->
+            <div class="ptab-body active" id="ptab-setup">
+              <div class="mode-switch">
+                <button class="mode-btn active" data-playmode="ai">🤖 AI 대결</button>
+                <button class="mode-btn" data-playmode="online">🌐 온라인 멀티</button>
+                <button class="mode-btn" data-playmode="local">👥 2인 로컬</button>
+              </div>
+
+              <!-- Shared Deck & Time Control Selector -->
+              <div class="setup-card">
+                <label class="field-label">내 출전 덱 <span id="setup-deck-cost-badge" class="badge-green">39 / 39점</span></label>
+                <div class="deck-select-row">
+                  <select id="play-deck-select" class="input-select"></select>
+                  <button class="btn-secondary-sm" id="btn-goto-deck">편성</button>
+                </div>
+
+                <label class="field-label" style="margin-top:10px;">시간 제한</label>
+                <div class="tc-grid" id="tc-grid">
+                  <button class="tc-btn" data-tc="1+0" data-ms="60000" data-inc="0" data-cat="bullet">⚡ 1+0</button>
+                  <button class="tc-btn" data-tc="1+1" data-ms="60000" data-inc="1000" data-cat="bullet">⚡ 1+1</button>
+                  <button class="tc-btn" data-tc="3+0" data-ms="180000" data-inc="0" data-cat="blitz">🔥 3+0</button>
+                  <button class="tc-btn" data-tc="3+2" data-ms="180000" data-inc="2000" data-cat="blitz">🔥 3+2</button>
+                  <button class="tc-btn active" data-tc="5+0" data-ms="300000" data-inc="0" data-cat="blitz">🔥 5+0</button>
+                  <button class="tc-btn" data-tc="5+3" data-ms="300000" data-inc="3000" data-cat="blitz">🔥 5+3</button>
+                  <button class="tc-btn" data-tc="10+0" data-ms="600000" data-inc="0" data-cat="rapid">⏱ 10+0</button>
+                  <button class="tc-btn" data-tc="15+10" data-ms="900000" data-inc="10000" data-cat="rapid">⏱ 15+10</button>
+                  <button class="tc-btn" data-tc="unlimited" data-ms="0" data-inc="0" data-cat="rapid">∞ 무제한</button>
+                </div>
+              </div>
+
+              <!-- AI Mode Panel -->
+              <div id="subpanel-ai" class="subpanel active">
+                <label class="field-label">AI 상대 선택</label>
+                <div class="bot-list" id="bot-list"></div>
+
+                <div class="setup-row-2">
+                  <div>
+                    <label class="field-label">AI 덱 유형</label>
+                    <select id="ai-deck-mode" class="input-select">
+                      <option value="signature">AI 고유 39점 덱</option>
+                      <option value="standard">정통 체스 덱</option>
+                      <option value="random">랜덤 39점 페어리 덱</option>
+                      <option value="mirror">내 덱 미러전</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field-label">내 진영</label>
+                    <select id="ai-color-select" class="input-select">
+                      <option value="w">백 (선공)</option>
+                      <option value="b">흑 (후공)</option>
+                      <option value="random">랜덤</option>
+                    </select>
+                  </div>
+                </div>
+
+                <button class="btn-chess-green btn-lg" id="btn-start-ai">대국 시작</button>
+              </div>
+
+              <!-- Online Multiplayer Panel -->
+              <div id="subpanel-online" class="subpanel">
+                <div class="online-banner">
+                  <div>
+                    <strong id="mp-status-title">온라인 멀티플레이 준비 중...</strong>
+                    <div class="muted-sm" id="mp-online-meta">글로벌 P2P / 로컬 서버 연결</div>
+                  </div>
+                  <button class="btn-secondary-sm" id="btn-refresh-rooms">새로고침</button>
+                </div>
+
+                <div class="mode-switch" style="grid-template-columns:1fr 1fr;" id="mp-transport-switch">
+                  <button class="mode-btn active" id="btn-mp-ws" data-transport="ws">⚡ 실시간 서버</button>
+                  <button class="mode-btn" id="btn-mp-p2p" data-transport="p2p">🌐 P2P 직결</button>
+                </div>
+
+                <div class="online-actions">
+                  <button class="btn-chess-green btn-lg" id="btn-quick-match">⚡ 빠른 레이팅 매칭</button>
+                  <button class="btn-danger-sm" id="btn-cancel-queue" style="display:none; width:100%;">매칭 취소</button>
+                </div>
+
+                <div class="divider-label"><span>또는 친구 초대 / 방 코드 대전</span></div>
+
+                <div class="room-controls">
+                  <button class="btn-secondary" id="btn-create-room" style="flex:1;">방 만들기</button>
+                  <input type="text" id="input-room-code" class="input-text" placeholder="방 코드 (4자리)" maxlength="6" style="width:120px; text-transform:uppercase;" />
+                  <button class="btn-secondary" id="btn-join-room">입장</button>
+                </div>
+
+                <div id="waiting-room-box" class="waiting-room-box" style="display:none;">
+                  <div>방 코드: <strong class="room-code-big" id="waiting-room-code">----</strong></div>
+                  <div class="muted-sm">친구에게 아래 초대 링크나 4자리 코드를 보내면 즉시 대전이 시작됩니다!</div>
+                  <div style="display:flex; gap:6px; justify-content:center; margin-top:8px;">
+                    <button class="btn-gold" id="btn-copy-invite" style="padding:7px 12px; font-size:12px;">📋 초대 링크 복사</button>
+                    <button class="btn-danger-sm" id="btn-leave-waiting-room">방 닫기</button>
+                  </div>
+                </div>
+
+                <div class="public-rooms-wrap" id="public-rooms-wrap">
+                  <div class="field-label">공개 대기 방 목록</div>
+                  <div id="public-room-list" class="public-room-list">
+                    <div class="empty-hint">열린 공개 방이 없습니다.</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Local 2P Panel -->
+              <div id="subpanel-local" class="subpanel">
+                <div class="setup-card">
+                  <p class="muted-sm">한 화면에서 번갈아가며 두는 로컬 2인 대국입니다. 백과 흑이 각각 다른 39점 덱을 선택해 실험할 수 있습니다.</p>
+                  <label class="field-label" style="margin-top:8px;">흑(Black) 덱 선택</label>
+                  <select id="local-black-deck" class="input-select"></select>
+                </div>
+                <button class="btn-chess-green btn-lg" id="btn-start-local">로컬 2인 대국 시작</button>
+              </div>
+            </div>
+
+            <!-- Right Tab 2: TOP Piece Info + MIDDLE Quick Emotes/Chat + BOTTOM Compact Moves -->
+            <div class="ptab-body" id="ptab-moves">
+              <div class="game-meta-strip">
+                <span id="active-match-badge" class="badge-muted">대기 중</span>
+                <span class="muted-sm" style="font-size:11px;">기물 클릭/호버 시 상세 표시</span>
+              </div>
+
+              <!-- TOP: Live Piece Inspector -->
+              <div id="piece-inspector-content" class="inspector-box inspector-compact">
+                <div class="empty-hint" style="padding:12px 8px;">체스판 위 기물에 마우스를 올리거나 클릭하면 점수, 특수 능력, 행마도가 표시됩니다.</div>
+              </div>
+
+              <!-- MIDDLE: Quick Emotes & Chat -->
+              <div class="chat-box">
+                <div class="emote-bar" id="emote-bar" aria-label="빠른 이모티콘">
+                  <button type="button" class="emote-btn" data-emote="👎" title="역따봉">👎</button>
+                  <button type="button" class="emote-btn" data-emote="👍" title="따봉">👍</button>
+                  <button type="button" class="emote-btn" data-emote="👏" title="명수 인정">👏</button>
+                  <button type="button" class="emote-btn" data-emote="🤔" title="장고 중">🤔</button>
+                  <button type="button" class="emote-btn" data-emote="😱" title="헉!">😱</button>
+                  <button type="button" class="emote-btn" data-emote="😂" title="ㅋㅋ">😂</button>
+                  <button type="button" class="emote-btn" data-emote="🔥" title="화력">🔥</button>
+                  <button type="button" class="emote-btn" data-emote="🤝" title="수고하셨습니다">🤝</button>
+                </div>
+                <div class="chat-messages" id="chat-messages"></div>
+                <form class="chat-form" id="chat-form">
+                  <input type="text" id="chat-input" class="input-text" placeholder="채팅 메시지 입력..." autocomplete="off" />
+                  <button type="submit" class="btn-secondary-sm">전송</button>
+                </form>
+              </div>
+
+              <!-- BOTTOM: Compact Moves & Controls -->
+              <div class="moves-bottom-wrap">
+                <div class="field-label" style="margin-bottom:3px;"><span>기보</span></div>
+                <div class="moves-list moves-compact" id="moves-list">
+                  <div class="empty-hint" style="padding:8px;">기보 대기 중</div>
+                </div>
+              </div>
+
+              <div class="history-nav">
+                <button class="icon-btn" id="btn-hist-first" title="처음">|◀</button>
+                <button class="icon-btn" id="btn-hist-prev" title="이전 수">◀</button>
+                <button class="icon-btn" id="btn-hist-next" title="다음 수">▶</button>
+                <button class="icon-btn" id="btn-hist-last" title="최신 수">▶|</button>
+                <button class="icon-btn" id="btn-flip-board" title="체스판 뒤집기">⇅</button>
+              </div>
+
+              <div class="game-action-bar">
+                <button class="btn-secondary-sm" id="btn-undo-move" title="AI/로컬전 무르기">↩ 무르기</button>
+                <button class="btn-secondary-sm" id="btn-offer-draw">½ 무승부</button>
+                <button class="btn-danger-sm" id="btn-resign">🏳 기권</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- VIEW 2: DECK BUILDER (39-Point Army Composer) -->
+      <section id="view-deck" class="view-section">
+        <div id="deck-builder-root" class="full-view-container"></div>
+      </section>
+
+      <!-- VIEW 3: GACHA SUMMON -->
+      <section id="view-gacha" class="view-section">
+        <div id="gacha-root" class="full-view-container"></div>
+      </section>
+
+      <!-- VIEW 4: MARKET & SHOP -->
+      <section id="view-market" class="view-section">
+        <div id="market-root" class="full-view-container"></div>
+      </section>
+
+      <!-- VIEW 5: 108 PIECE ENCYCLOPEDIA -->
+      <section id="view-encyclopedia" class="view-section">
+        <div id="encyclopedia-root" class="full-view-container"></div>
+      </section>
+
+      <!-- VIEW 6: LEADERBOARD & PROFILE -->
+      <section id="view-leaderboard" class="view-section">
+        <div id="leaderboard-root" class="full-view-container"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Promotion Modal -->
+  <div id="modal-promotion" class="modal-backdrop" style="display:none;">
+    <div class="modal-card modal-sm">
+      <h3>승진할 기물 선택</h3>
+      <p class="muted-sm">마지막 랭크에 도달했습니다! 승진할 기물을 고르세요.</p>
+      <div id="promotion-options" class="promotion-grid"></div>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div id="modal-gameover" class="modal-backdrop" style="display:none;">
+    <div class="modal-card modal-md">
+      <div class="gameover-header" id="go-banner">승리!</div>
+      <div class="gameover-reason" id="go-reason">체크메이트</div>
+      <div class="gameover-stats" id="go-stats"></div>
+      <div class="modal-actions">
+        <button class="btn-chess-green" id="btn-go-rematch">다시 대결</button>
+        <button class="btn-secondary" id="btn-go-close">복기하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auth & Cloud Save Modal -->
+  <div id="modal-auth" class="modal-backdrop" style="display:none;">
+    <div class="modal-card modal-sm">
+      <div class="modal-top-row">
+        <h3>🧀 cheese.com 계정</h3>
+        <button class="icon-btn" id="btn-close-auth">✕</button>
+      </div>
+
+      <!-- Logged-out View -->
+      <div id="auth-logged-out-view">
+        <div class="auth-tabs">
+          <button type="button" class="auth-tab active" data-authtab="login">로그인</button>
+          <button type="button" class="auth-tab" data-authtab="signup">회원가입</button>
+        </div>
+        <form id="auth-form" class="auth-form">
+          <div>
+            <label class="field-label" for="auth-username">아이디 (닉네임)</label>
+            <input type="text" id="auth-username" class="input-text" placeholder="2~18자 (한글·영문·숫자)" maxlength="18" autocomplete="username" required />
+          </div>
+          <div>
+            <label class="field-label" for="auth-password">비밀번호</label>
+            <input type="password" id="auth-password" class="input-text" placeholder="4자 이상 입력" maxlength="64" autocomplete="current-password" required />
+          </div>
+          <div id="auth-error-msg" class="auth-error" style="display:none;"></div>
+          <button type="submit" class="btn-chess-green btn-lg" id="btn-auth-submit">치즈닷컴 로그인</button>
+        </form>
+        <p class="muted-sm" style="margin-top:10px; line-height:1.5;">
+          비로그인 상태에서는 <strong id="auth-guest-preview">user10109190</strong> 같은 임시 게스트로 플레이합니다.
+          회원가입 시 현재 보유 코인·기물·덱·레이팅이 서버에 그대로 저장됩니다!
+        </p>
+      </div>
+
+      <!-- Logged-in View -->
+      <div id="auth-logged-in-view" style="display:none;">
+        <div class="auth-info-box">
+          <div class="wallet-row">
+            <span class="wallet-label">치즈닷컴 계정</span>
+            <strong id="auth-current-user" style="color:var(--green-primary); font-size:15px;">-</strong>
+          </div>
+          <div class="wallet-row">
+            <span class="wallet-label">클라우드 저장</span>
+            <span id="auth-sync-status" class="acc-badge cloud-pill">☁️ 자동 저장 활성</span>
+          </div>
+          <div class="wallet-row">
+            <span class="wallet-label">보유 기물 / 코인</span>
+            <strong id="auth-account-summary">-</strong>
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
+          <button type="button" class="btn-chess-green" id="btn-cloud-sync-now">☁️ 지금 클라우드 저장</button>
+          <button type="button" class="btn-danger-sm" id="btn-auth-logout" style="width:100%; padding:9px;">로그아웃 (게스트로 전환)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="modal-settings" class="modal-backdrop" style="display:none;">
+    <div class="modal-card modal-md">
+      <div class="modal-top-row">
+        <h3>⚙️ 게임 설정 & 편의 기능</h3>
+        <button class="icon-btn" id="btn-close-settings">✕</button>
+      </div>
+      <div class="settings-list">
+        <div class="setting-row">
+          <div>
+            <strong>프로필 닉네임</strong>
+            <div class="muted-sm">온라인 대국과 랭킹에 표시됩니다.</div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="set-nickname" class="input-text" style="width:140px;" maxlength="18" />
+            <button class="btn-secondary-sm" id="btn-save-nick">저장</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div><strong>체스판 테마</strong></div>
+          <select id="set-theme" class="input-select" style="width:160px;">
+            <option value="green">체스닷컴 그린 (기본)</option>
+            <option value="wood">클래식 우드</option>
+            <option value="blue">아이스 블루</option>
+            <option value="purple">로열 퍼플</option>
+          </select>
+        </div>
+        <label class="setting-toggle">
+          <span><strong>미리두기 (Premove)</strong> — 상대 턴에 연속 착수 예약</span>
+          <input type="checkbox" id="set-premove" />
+        </label>
+        <label class="setting-toggle">
+          <span><strong>자동 최고 기물 승진 (Auto-Queen)</strong> — 팝업 없이 즉시 승진</span>
+          <input type="checkbox" id="set-autoqueen" />
+        </label>
+        <label class="setting-toggle">
+          <span><strong>합법 이동 가이드 표시</strong> — 점/포획 링 표시</span>
+          <input type="checkbox" id="set-legal" />
+        </label>
+        <label class="setting-toggle">
+          <span><strong>기물 약어 배지 표시</strong> — 변형 기물 우하단 심볼</span>
+          <input type="checkbox" id="set-badges" />
+        </label>
+        <label class="setting-toggle">
+          <span><strong>효과음 (Web Audio)</strong> — 착수·체크·가챠 사운드</span>
+          <input type="checkbox" id="set-sound" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Stack -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script>
+    if (window.location.protocol === 'file:') {
+      var hr = document.getElementById('home-root');
+      if (hr) {
+        hr.innerHTML = '<div style="max-width:560px;margin:48px auto;padding:24px;background:#262421;border:1px solid rgba(255,255,255,.15);border-radius:12px;color:#f1f0ec;line-height:1.65;"><h2 style="margin-bottom:10px;">cheese.com 실행 안내</h2><p style="color:#bab8b3;">브라우저 보안 정책으로 HTML 파일을 직접 더블클릭(<code>file://</code>)하면 게임 스크립트가 차단됩니다.</p><p style="margin-top:10px;">• 로컬 실행: 폴더의 <strong>Start-FairyChess.bat</strong> 실행 후 <strong>http://localhost:8090</strong> 접속<br/>• 홈페이지 접속: <a href="https://cheesedotcom.netlify.app" style="color:#81b64c;font-weight:700;">https://cheesedotcom.netlify.app</a></p></div>';
+      }
+    }
+  </script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

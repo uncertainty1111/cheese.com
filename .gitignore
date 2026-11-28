@@ -1,0 +1,6 @@
+.netlify/
+node_modules/
+*.zip
+data/
+.DS_Store
+Thumbs.db
