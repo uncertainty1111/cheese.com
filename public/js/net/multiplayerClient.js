@@ -19,6 +19,7 @@ export class MultiplayerClient {
     this.handlers = {};
     this.lastHelloPayload = null;
     this._wsFailCount = 0;
+    this._wsEverConnected = false;
     this._wsManualP2P = false;
 
     // PeerJS P2P state (for static Netlify hosting & remote internet play)
@@ -94,6 +95,7 @@ export class MultiplayerClient {
 
     this.ws.onopen = () => {
       this._wsFailCount = 0;
+      this._wsEverConnected = true;
       this.wsAvailable = true;
       this.transport = 'ws';
       this.connected = true;
@@ -111,7 +113,7 @@ export class MultiplayerClient {
       this.ws = null;
       if (this._wsManualP2P || this.transport === 'p2p') return;
       this._wsFailCount++;
-      if (this._wsFailCount <= 2) {
+      if (this._wsEverConnected && this._wsFailCount <= 2) {
         const delay = ev && ev.code === 1012 ? 250 : 2000;
         this.reconnectTimer = setTimeout(() => this.connectWebSocket(), delay);
       } else {

@@ -12,9 +12,91 @@ import {
 
 const SAVE_KEY = 'fairy_chess_online_v1';
 const AUTH_TOKEN_KEY = 'cheese_com_auth_token_v1';
+const LOCAL_VAULT_KEY = 'cheese_com_accounts_vault_v1';
 
 export function generateGuestNickname() {
   return 'user' + String(Math.floor(10000000 + Math.random() * 90000000));
+}
+
+function loadVault() {
+  try {
+    const raw = localStorage.getItem(LOCAL_VAULT_KEY);
+    if (!raw) return {};
+    const obj = JSON.parse(raw);
+    return obj && typeof obj === 'object' ? obj : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveVault(vault) {
+  try {
+    localStorage.setItem(LOCAL_VAULT_KEY, JSON.stringify(vault));
+  } catch {}
+}
+
+function validateCredentials(username, password) {
+  const u = String(username || '').trim();
+  const p = String(password || '');
+  if (u.length < 2 || u.length > 18) {
+    return { ok: false, message: '아이디는 2~18자로 입력해 주세요.' };
+  }
+  if (!/^[a-zA-Z0-9가-힣_-]+$/.test(u)) {
+    return { ok: false, message: '아이디는 한글, 영문, 숫자, _, - 만 사용할 수 있습니다.' };
+  }
+  if (p.length < 4 || p.length > 64) {
+    return { ok: false, message: '비밀번호는 4자 이상 입력해 주세요.' };
+  }
+  return { ok: true, username: u, password: p };
+}
+
+function randomHex(byteLen = 8) {
+  if (window.crypto?.getRandomValues) {
+    const arr = new Uint8Array(byteLen);
+    window.crypto.getRandomValues(arr);
+    return Array.from(arr, b => b.toString(16).padStart(2, '0')).join('');
+  }
+  let out = '';
+  for (let i = 0; i < byteLen; i++) {
+    out += Math.floor(Math.random() * 256).toString(16).padStart(2, '0');
+  }
+  return out;
+}
+
+async function hashLocalPassword(password, saltHex = null) {
+  const salt = saltHex || randomHex(8);
+  const input = `${salt}:${password}`;
+  try {
+    if (window.crypto?.subtle) {
+      const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+      const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+      return `${salt}:${hex}`;
+    }
+  } catch {}
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < input.length; i++) {
+    const c = input.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + i;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return `${salt}:${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+async function verifyLocalPassword(password, stored) {
+  if (!stored || !stored.includes(':')) return false;
+  const salt = stored.split(':')[0];
+  const expected = await hashLocalPassword(password, salt);
+  return expected === stored;
+}
+
+function isBackendMissing(resp) {
+  if (!resp) return true;
+  if ([404, 405, 501, 502, 503, 504].includes(resp.status)) return true;
+  const ct = String(resp.headers.get('content-type') || '').toLowerCase();
+  return !ct.includes('application/json');
 }
 
 export function getTierInfo(rating) {
@@ -261,17 +343,50 @@ class GameStore {
     if (this.syncing) return { ok: true };
     this.syncing = true;
     try {
-      const resp = await fetch('/api/cloud/save', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          ...this.getSummaryStats(),
-          gameState: this.getCloudPayload()
-        })
-      });
+      const payload = this.getCloudPayload();
+      if (token.startsWith('LOCAL:')) {
+        const lower = token.slice(6);
+        const vault = loadVault();
+        if (vault[lower]) {
+          vault[lower].gameState = payload;
+          vault[lower].updatedAt = Date.now();
+          saveVault(vault);
+        }
+        this.data.auth.lastSyncedAt = Date.now();
+        this.save(true);
+        return { ok: true, localVault: true };
+      }
+
+      let resp = null;
+      try {
+        resp = await fetch('/api/cloud/save', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            ...this.getSummaryStats(),
+            gameState: payload
+          })
+        });
+      } catch {}
+
+      if (isBackendMissing(resp)) {
+        const lower = String(this.data.auth.username || '').trim().toLowerCase();
+        if (lower) {
+          const vault = loadVault();
+          if (vault[lower]) {
+            vault[lower].gameState = payload;
+            vault[lower].updatedAt = Date.now();
+            saveVault(vault);
+          }
+        }
+        this.data.auth.lastSyncedAt = Date.now();
+        this.save(true);
+        return { ok: true, localVault: true };
+      }
+
       const json = await resp.json().catch(() => ({}));
       if (resp.status === 401) {
         this.setAuthToken('');
@@ -285,65 +400,119 @@ class GameStore {
       this.data.auth.lastSyncedAt = Date.now();
       this.save(true);
       return { ok: true };
-    } catch {
-      return { ok: false, message: '서버에 연결할 수 없습니다.' };
     } finally {
       this.syncing = false;
     }
   }
 
   async signupAccount(username, password) {
+    const check = validateCredentials(username, password);
+    if (!check.ok) return check;
+
+    const cleanName = check.username;
+    const lower = cleanName.toLowerCase();
+    const payload = this.getCloudPayload();
+    payload.profile = { ...payload.profile, nickname: cleanName };
+    const stats = this.getSummaryStats();
+    stats.summaryName = cleanName;
+
+    let resp = null;
     try {
-      const cleanName = String(username || '').trim();
-      const payload = this.getCloudPayload();
-      payload.profile = { ...payload.profile, nickname: cleanName };
-      const stats = this.getSummaryStats();
-      stats.summaryName = cleanName;
-      const resp = await fetch('/api/auth/signup', {
+      resp = await fetch('/api/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           username: cleanName,
-          password,
+          password: check.password,
           ...stats,
           initialState: payload
         })
       });
+    } catch {}
+
+    if (!isBackendMissing(resp)) {
       const json = await resp.json().catch(() => ({}));
       if (!resp.ok || !json.ok) {
-        return { ok: false, message: json.message || '회원가입에 실패했습니다. (서버 연결 확인 필요)' };
+        return { ok: false, message: json.message || '회원가입에 실패했습니다.' };
       }
       this.setAuthToken(json.token);
       this.applyCloudPayload(json.gameState, json.user);
       return { ok: true, user: json.user };
-    } catch {
-      return { ok: false, message: '치즈닷컴 서버에 연결할 수 없습니다.' };
     }
+
+    // Static Netlify Drop / Offline Browser Account Vault Fallback
+    const vault = loadVault();
+    if (vault[lower]) {
+      return { ok: false, message: '이미 사용 중인 아이디입니다.' };
+    }
+    const id = 'U_' + randomHex(6).toUpperCase();
+    payload.profile.id = id;
+    const passwordHash = await hashLocalPassword(check.password);
+    vault[lower] = {
+      id,
+      username: cleanName,
+      passwordHash,
+      gameState: payload,
+      updatedAt: Date.now()
+    };
+    saveVault(vault);
+    this.setAuthToken('LOCAL:' + lower);
+    this.applyCloudPayload(payload, { id, username: cleanName });
+    return { ok: true, user: { id, username: cleanName }, localVault: true };
   }
 
   async loginAccount(username, password) {
+    const cleanName = String(username || '').trim();
+    const pw = String(password || '');
+    if (!cleanName || !pw) {
+      return { ok: false, message: '아이디와 비밀번호를 입력해 주세요.' };
+    }
+    const lower = cleanName.toLowerCase();
+
+    let resp = null;
     try {
-      const resp = await fetch('/api/auth/login', {
+      resp = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: String(username || '').trim(), password })
+        body: JSON.stringify({ username: cleanName, password: pw })
       });
+    } catch {}
+
+    if (!isBackendMissing(resp)) {
       const json = await resp.json().catch(() => ({}));
-      if (!resp.ok || !json.ok) {
-        return { ok: false, message: json.message || '로그인에 실패했습니다.' };
+      if (resp.ok && json.ok) {
+        this.setAuthToken(json.token);
+        this.applyCloudPayload(json.gameState, json.user);
+        return { ok: true, user: json.user };
       }
-      this.setAuthToken(json.token);
-      this.applyCloudPayload(json.gameState, json.user);
-      return { ok: true, user: json.user };
-    } catch {
-      return { ok: false, message: '치즈닷컴 서버에 연결할 수 없습니다.' };
+      // If server returned 401, check if the account only exists in the pre-CD browser vault
+      if (resp.status === 401) {
+        const vault = loadVault();
+        const rec = vault[lower];
+        if (rec && await verifyLocalPassword(pw, rec.passwordHash)) {
+          this.setAuthToken('LOCAL:' + lower);
+          this.applyCloudPayload(rec.gameState, { id: rec.id, username: rec.username });
+          return { ok: true, user: { id: rec.id, username: rec.username }, localVault: true };
+        }
+      }
+      return { ok: false, message: json.message || '로그인에 실패했습니다.' };
     }
+
+    // Static Netlify Drop / Offline Browser Account Vault Fallback
+    const vault = loadVault();
+    const rec = vault[lower];
+    if (!rec || !(await verifyLocalPassword(pw, rec.passwordHash))) {
+      return { ok: false, message: '아이디 또는 비밀번호가 일치하지 않습니다.' };
+    }
+    this.setAuthToken('LOCAL:' + lower);
+    this.applyCloudPayload(rec.gameState, { id: rec.id, username: rec.username });
+    return { ok: true, user: { id: rec.id, username: rec.username }, localVault: true };
   }
 
   async logoutAccount() {
     const token = this.getAuthToken();
     clearTimeout(this.syncTimer);
-    if (token) {
+    if (token && !token.startsWith('LOCAL:')) {
       try {
         await fetch('/api/auth/logout', {
           method: 'POST',
@@ -360,10 +529,29 @@ class GameStore {
   async restoreSessionFromServer() {
     const token = this.getAuthToken();
     if (!token) return { ok: false, loggedIn: false };
+
+    if (token.startsWith('LOCAL:')) {
+      const rec = loadVault()[token.slice(6)];
+      if (rec) {
+        this.applyCloudPayload(rec.gameState, { id: rec.id, username: rec.username });
+        return { ok: true, loggedIn: true, user: { id: rec.id, username: rec.username }, localVault: true };
+      }
+      this.setAuthToken('');
+      this.data.auth = { loggedIn: false, username: null, userId: null, lastSyncedAt: null };
+      if (!this.data.profile.nickname || this.data.profile.nickname === '체스 기사') {
+        this.data.profile.nickname = generateGuestNickname();
+      }
+      this.save(true);
+      return { ok: false, loggedIn: false };
+    }
+
     try {
       const resp = await fetch('/api/cloud/me', {
         headers: { 'Authorization': `Bearer ${token}` }
       });
+      if (isBackendMissing(resp)) {
+        return { ok: false, loggedIn: !!this.data.auth?.loggedIn };
+      }
       if (resp.status === 401) {
         this.setAuthToken('');
         this.data.auth = { loggedIn: false, username: null, userId: null, lastSyncedAt: null };
