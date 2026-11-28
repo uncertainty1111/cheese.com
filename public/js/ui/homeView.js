@@ -58,18 +58,11 @@ export class HomeView {
       <!-- Hero Banner -->
       <section class="home-hero">
         <div class="hero-left">
-          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-            <span class="badge-green">cheese.com · 108종 확장 변형 체스</span>
-            <span class="badge-muted">🌐 P2P 실시간 대전 · PC & 모바일 지원</span>
-          </div>
-          <h1 class="hero-title">
-            정통 39점 체스 위에 펼쳐지는<br/>
-            <span class="hero-highlight">108종 페어리 군단 전략 대전</span>
+          <h1 class="hero-title" style="font-size:44px; letter-spacing:-1px;">
+            cheese<span class="brand-dot">.com</span>
           </h1>
           <p class="hero-sub">
-            아마존·그리폰·이모빌라이저·캐논·조커·크라켄까지 108종의 기물을 가챠와 거래소로 수집하고,
-            정통 체스 총점 <strong>39점</strong> 내에서 나만의 덱을 편성해 AI 및 친구·전 세계 플레이어와 대결하세요!
-            랭킹이 오를수록 말 외곽선 자체가 <strong>고티어 그라데이션</strong>으로 진화합니다.
+            39점 덱 편성과 108종 기물로 즐기는 AI · 실시간 온라인 체스
           </p>
           <div class="hero-cta-row">
             <button class="btn-chess-green btn-hero" id="home-btn-play">⚔️ AI 대국 시작</button>
@@ -201,8 +194,8 @@ export class HomeView {
       </section>
 
       <footer class="home-footer">
-        <div><strong>cheese.com</strong> — 108종 확장 변형 체스 공식 홈페이지</div>
-        <div class="muted-sm">글로벌 P2P 온라인 멀티플레이 · 로컬 LAN 대전 · Web Worker AI 엔진</div>
+        <div><strong>cheese.com</strong></div>
+        <div class="muted-sm">AI 대국 · 실시간 온라인 멀티플레이 · 108종 도감</div>
       </footer>
     `;
 
